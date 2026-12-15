@@ -15,16 +15,27 @@ use Symfony\Component\Routing\Attribute\Route;
 class VisitorController extends AbstractController
 {
     #[Route('', name: 'get_visitors', methods: [Request::METHOD_GET])]
-    public function getAll(VisitorRepository $visitorRepository): JsonResponse
+    public function getAll(Request $request, VisitorRepository $visitorRepository): JsonResponse
     {
-        $visitors = $visitorRepository->findAll();
+        $page = max(1, (int) $request->query->get('page', 1));
+        $itemsPerPage = max(1, min(100, (int) $request->query->get('itemsPerPage', 10)));
+
+        $result = $visitorRepository->findByFilters($request->query->all(), $page, $itemsPerPage);
         $data = [];
 
-        foreach ($visitors as $visitor) {
+        foreach ($result['items'] as $visitor) {
             $data[] = $this->formatVisitor($visitor);
         }
 
-        return new JsonResponse(['data' => $data], Response::HTTP_OK);
+        return new JsonResponse([
+            'data' => $data,
+            'pagination' => [
+                'page' => $page,
+                'itemsPerPage' => $itemsPerPage,
+                'totalItems' => $result['totalItems'],
+                'totalPages' => $result['totalPages'],
+            ],
+        ], Response::HTTP_OK);
     }
 
     #[Route('/{id}', name: 'get_visitor', methods: [Request::METHOD_GET])]

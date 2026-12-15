@@ -16,16 +16,27 @@ use Symfony\Component\Routing\Attribute\Route;
 class ExhibitionController extends AbstractController
 {
     #[Route('', name: 'get_exhibitions', methods: [Request::METHOD_GET])]
-    public function getAll(ExhibitionRepository $exhibitionRepository): JsonResponse
+    public function getAll(Request $request, ExhibitionRepository $exhibitionRepository): JsonResponse
     {
-        $exhibitions = $exhibitionRepository->findAll();
+        $page = max(1, (int) $request->query->get('page', 1));
+        $itemsPerPage = max(1, min(100, (int) $request->query->get('itemsPerPage', 10)));
+
+        $result = $exhibitionRepository->findByFilters($request->query->all(), $page, $itemsPerPage);
         $data = [];
 
-        foreach ($exhibitions as $exhibition) {
+        foreach ($result['items'] as $exhibition) {
             $data[] = $this->formatExhibition($exhibition);
         }
 
-        return new JsonResponse(['data' => $data], Response::HTTP_OK);
+        return new JsonResponse([
+            'data' => $data,
+            'pagination' => [
+                'page' => $page,
+                'itemsPerPage' => $itemsPerPage,
+                'totalItems' => $result['totalItems'],
+                'totalPages' => $result['totalPages'],
+            ],
+        ], Response::HTTP_OK);
     }
 
     #[Route('/{id}', name: 'get_exhibition', methods: [Request::METHOD_GET])]

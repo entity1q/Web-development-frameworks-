@@ -9,9 +9,37 @@ use Symfony\Component\HttpFoundation\Response;
 
 class HallController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        return response()->json(['data' => Hall::all()], Response::HTTP_OK);
+        $query = Hall::query();
+
+        if ($request->filled('id')) {
+            $query->where('id', (int) $request->query('id'));
+        }
+        if ($request->filled('name')) {
+            $query->where('name', 'like', '%' . $request->query('name') . '%');
+        }
+        if ($request->filled('floor')) {
+            $query->where('floor', (int) $request->query('floor'));
+        }
+        if ($request->filled('capacity')) {
+            $query->where('capacity', (int) $request->query('capacity'));
+        }
+
+        $page = max(1, (int) $request->query('page', 1));
+        $itemsPerPage = max(1, min(100, (int) $request->query('itemsPerPage', 10)));
+
+        $result = $query->orderBy('id')->paginate($itemsPerPage, ['*'], 'page', $page);
+
+        return response()->json([
+            'data' => $result->items(),
+            'pagination' => [
+                'page' => $result->currentPage(),
+                'itemsPerPage' => $result->perPage(),
+                'totalItems' => $result->total(),
+                'totalPages' => $result->lastPage(),
+            ],
+        ], Response::HTTP_OK);
     }
 
     public function show(int $id): JsonResponse

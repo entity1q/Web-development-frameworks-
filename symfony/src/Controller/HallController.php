@@ -15,16 +15,27 @@ use Symfony\Component\Routing\Attribute\Route;
 class HallController extends AbstractController
 {
     #[Route('', name: 'get_halls', methods: [Request::METHOD_GET])]
-    public function getAll(HallRepository $hallRepository): JsonResponse
+    public function getAll(Request $request, HallRepository $hallRepository): JsonResponse
     {
-        $halls = $hallRepository->findAll();
+        $page = max(1, (int) $request->query->get('page', 1));
+        $itemsPerPage = max(1, min(100, (int) $request->query->get('itemsPerPage', 10)));
+
+        $result = $hallRepository->findByFilters($request->query->all(), $page, $itemsPerPage);
         $data = [];
 
-        foreach ($halls as $hall) {
+        foreach ($result['items'] as $hall) {
             $data[] = $this->formatHall($hall);
         }
 
-        return new JsonResponse(['data' => $data], Response::HTTP_OK);
+        return new JsonResponse([
+            'data' => $data,
+            'pagination' => [
+                'page' => $page,
+                'itemsPerPage' => $itemsPerPage,
+                'totalItems' => $result['totalItems'],
+                'totalPages' => $result['totalPages'],
+            ],
+        ], Response::HTTP_OK);
     }
 
     #[Route('/{id}', name: 'get_hall', methods: [Request::METHOD_GET])]

@@ -11,11 +11,43 @@ use Symfony\Component\HttpFoundation\Response;
 
 class TicketController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $tickets = Ticket::with(['visitor', 'exhibition'])->get();
+        $query = Ticket::with(['visitor', 'exhibition']);
 
-        return response()->json(['data' => $tickets], Response::HTTP_OK);
+        if ($request->filled('id')) {
+            $query->where('id', (int) $request->query('id'));
+        }
+        if ($request->filled('visitor_id')) {
+            $query->where('visitor_id', (int) $request->query('visitor_id'));
+        }
+        if ($request->filled('exhibition_id')) {
+            $query->where('exhibition_id', (int) $request->query('exhibition_id'));
+        }
+        if ($request->filled('price')) {
+            $query->where('price', $request->query('price'));
+        }
+        if ($request->filled('visit_date')) {
+            $query->whereDate('visit_date', $request->query('visit_date'));
+        }
+        if ($request->filled('status')) {
+            $query->where('status', $request->query('status'));
+        }
+
+        $page = max(1, (int) $request->query('page', 1));
+        $itemsPerPage = max(1, min(100, (int) $request->query('itemsPerPage', 10)));
+
+        $result = $query->orderBy('id')->paginate($itemsPerPage, ['*'], 'page', $page);
+
+        return response()->json([
+            'data' => $result->items(),
+            'pagination' => [
+                'page' => $result->currentPage(),
+                'itemsPerPage' => $result->perPage(),
+                'totalItems' => $result->total(),
+                'totalPages' => $result->lastPage(),
+            ],
+        ], Response::HTTP_OK);
     }
 
     public function show(int $id): JsonResponse

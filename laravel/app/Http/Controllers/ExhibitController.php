@@ -10,11 +10,40 @@ use Symfony\Component\HttpFoundation\Response;
 
 class ExhibitController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $exhibits = Exhibit::with('exhibition')->get();
+        $query = Exhibit::with('exhibition');
 
-        return response()->json(['data' => $exhibits], Response::HTTP_OK);
+        if ($request->filled('id')) {
+            $query->where('id', (int) $request->query('id'));
+        }
+        if ($request->filled('name')) {
+            $query->where('name', 'like', '%' . $request->query('name') . '%');
+        }
+        if ($request->filled('era')) {
+            $query->where('era', 'like', '%' . $request->query('era') . '%');
+        }
+        if ($request->filled('author')) {
+            $query->where('author', 'like', '%' . $request->query('author') . '%');
+        }
+        if ($request->filled('exhibition_id')) {
+            $query->where('exhibition_id', (int) $request->query('exhibition_id'));
+        }
+
+        $page = max(1, (int) $request->query('page', 1));
+        $itemsPerPage = max(1, min(100, (int) $request->query('itemsPerPage', 10)));
+
+        $result = $query->orderBy('id')->paginate($itemsPerPage, ['*'], 'page', $page);
+
+        return response()->json([
+            'data' => $result->items(),
+            'pagination' => [
+                'page' => $result->currentPage(),
+                'itemsPerPage' => $result->perPage(),
+                'totalItems' => $result->total(),
+                'totalPages' => $result->lastPage(),
+            ],
+        ], Response::HTTP_OK);
     }
 
     public function show(int $id): JsonResponse
